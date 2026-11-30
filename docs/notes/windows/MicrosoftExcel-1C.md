@@ -59,21 +59,21 @@ HKEY_CLASSES_ROOT\AppID\EXCEL.EXE
 
 1. Создайте раздел:
 
-   ```text
-   EXCEL.EXE
-   ```
+    ```text
+    EXCEL.EXE
+    ```
 
 2. Установите значение **(По умолчанию)** типа **REG_SZ**:
 
-   ```text
-   {00020812-0000-0000-C000-000000000046}
-   ```
+    ```text
+    {00020812-0000-0000-C000-000000000046}
+    ```
 
 3. Повторно выполните команду:
 
-   ```cmd
-   mmc comexp.msc /32
-   ```
+    ```cmd
+    mmc comexp.msc /32
+    ```
 
 После этого компонент **Microsoft Excel Application** должен появиться в списке DCOM.
 
@@ -91,8 +91,8 @@ HKEY_CLASSES_ROOT\AppID\EXCEL.EXE
 2. Нажмите **Edit**.
 3. Добавьте учетную запись, от имени которой запускается служба **1С**.
 4. Предоставьте следующие разрешения:
-   - ✅ Local Launch
-   - ✅ Local Activation
+    - ✅ Local Launch
+    - ✅ Local Activation
 
 ---
 
@@ -104,7 +104,7 @@ HKEY_CLASSES_ROOT\AppID\EXCEL.EXE
 2. Нажмите **Edit**.
 3. Добавьте ту же учетную запись службы **1С**.
 4. Предоставьте разрешение:
-   - ✅ Local Access
+    - ✅ Local Access
 
 Нажмите **OK** для сохранения изменений.
 
@@ -134,6 +134,86 @@ C:\Windows\SysWOW64\config\systemprofile\Desktop
 
 ---
 
+## 7. Дополнительно для 64-битного сервера 1С (Агент сервера x86-64)
+
+Если сервер 1С 64-битный, а Office 32-битный, прав из пунктов 3–4 (оснастка `/32`) может не хватить. При вызове из 64-битного процесса `rphost` Windows не связывает Excel с AppID **Microsoft Excel Application** и проверяет права DCOM **по умолчанию для всего компьютера**.
+
+Признаки:
+
+- в 1С ошибка `-2147467262 (0x80004002): Интерфейс не поддерживается` при `Новый COMОбъект("Excel.Application")`;
+- в журнале **Система** событие **10016** (DistributedCOM) с CLSID `{00024500-0000-0000-C000-000000000046}`, APPID **Недоступно** и учётной записью службы 1С.
+
+Решение:
+
+1. Запустите 64-битную оснастку (без `/32`):
+
+    ```cmd
+    dcomcnfg
+    ```
+
+2. Откройте **Component Services → Computers**, нажмите правой кнопкой **My Computer** → **Properties** → вкладка **COM Security**.
+3. **Launch and Activation Permissions** → **Edit Default...** → добавьте учётную запись службы **1С** и отметьте:
+    - ✅ Local Launch
+    - ✅ Local Activation
+4. **Access Permissions** → **Edit Default...** → добавьте ту же учётную запись и отметьте:
+    - ✅ Local Access
+5. Нажмите **OK** и перезапустите службу **Агент сервера 1С:Предприятия (x86-64)**.
+
+> Используйте именно **Edit Default**, а не **Edit Limits**.
+>
+> Права по умолчанию действуют на все COM-приложения компьютера, у которых нет собственных настроек безопасности. Добавляйте только учётную запись службы **1С**, а не широкие группы.
+
+### Диагностика
+
+Проверить, какого разрешения не хватает:
+
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=10016; StartTime=(Get-Date).AddHours(-1)} |
+  Select-Object -First 5 | Format-List TimeCreated, Message
+```
+
+Проверить запуск Excel под учётной записью службы. Интерактивный вход для неё обычно запрещён, поэтому `runas` не сработает, а вход в качестве пакетного задания разрешён. Поэтому проверку запускают через планировщик заданий.
+
+1. Создайте каталог `C:\Temp`, если его нет, и дайте учётной записи службы **1С** право на запись в него.
+2. Сохраните скрипт в файл `C:\Temp\excel-test.ps1`:
+
+    ```powershell
+    $log = 'C:\Temp\excel-test.log'
+    $bits = if ([Environment]::Is64BitProcess) { '64-bit' } else { '32-bit' }
+    try {
+        $x = New-Object -ComObject Excel.Application
+        "$bits OK " + $x.Version | Out-File $log
+        $x.Quit()
+    }
+    catch {
+        "$bits ERROR: " + $_.Exception.Message | Out-File $log
+    }
+    ```
+
+3. В планировщике заданий создайте задание от имени учётной записи службы **1С** с параметром **Выполнять для всех пользователей** (вне зависимости от входа в систему).
+4. В действии задания укажите программу для 64-битной проверки:
+
+    ```text
+    C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    ```
+
+    и аргументы:
+
+    ```text
+    -NoProfile -ExecutionPolicy Bypass -File C:\Temp\excel-test.ps1
+    ```
+
+5. Запустите задание вручную и откройте `C:\Temp\excel-test.log`. Строка вида `64-bit OK <версия>` означает, что Excel запускается.
+6. Для 32-битной проверки замените программу на следующую, запустите задание ещё раз и снова откройте лог:
+
+    ```text
+    C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe
+    ```
+
+7. После проверки удалите задание, скрипт и лог.
+
+---
+
 ## Проверка работы
 
 После завершения настройки рекомендуется:
@@ -141,9 +221,9 @@ C:\Windows\SysWOW64\config\systemprofile\Desktop
 1. Перезапустить службу **1С**.
 2. При необходимости перезагрузить сервер.
 3. Проверить выполнение операций, использующих Microsoft Excel:
-   - экспорт в Excel;
-   - формирование печатных форм;
-   - обработку Excel-файлов.
+    - экспорт в Excel;
+    - формирование печатных форм;
+    - обработку Excel-файлов.
 
 ---
 
@@ -155,15 +235,15 @@ C:\Windows\SysWOW64\config\systemprofile\Desktop
 
 - выполнена команда:
 
-  ```cmd
-  mmc comexp.msc /32
-  ```
+    ```cmd
+    mmc comexp.msc /32
+    ```
 
 - существует раздел реестра:
 
-  ```text
-  HKEY_CLASSES_ROOT\AppID\EXCEL.EXE
-  ```
+    ```text
+    HKEY_CLASSES_ROOT\AppID\EXCEL.EXE
+    ```
 
 ---
 
@@ -174,6 +254,12 @@ C:\Windows\SysWOW64\config\systemprofile\Desktop
 - настройки разрешений DCOM;
 - права на каталоги `Desktop`;
 - учетную запись, от имени которой запущена служба **1С**.
+
+---
+
+### Ошибка 0x80004002 или «Отказано в доступе» на 64-битном сервере 1С
+
+Выполните [пункт 7](#7-64-1-x86-64).
 
 ---
 
