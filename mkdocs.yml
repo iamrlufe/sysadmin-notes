@@ -40,6 +40,7 @@ theme:
     - content.tooltips
     - toc.follow
   icon:
+    logo: material/console
     repo: fontawesome/brands/github
 
 repo_url: https://github.com/iamrlufe/sysadmin-notes
@@ -53,6 +54,7 @@ extra_css:
   - stylesheets/extra.css
 
 extra_javascript:
+  - javascripts/home-link.js
   - javascripts/terminal.js
   - javascripts/snake.js
   - javascripts/tetris.js

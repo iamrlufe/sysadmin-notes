@@ -916,3 +916,164 @@ body.kb-modal-open {
     transform: none;
   }
 }
+
+/* --- Анимации появления ---
+   Только opacity и transform. Всё внутри no-preference, поэтому при
+   prefers-reduced-motion страница просто статична. */
+
+@keyframes kb-rise {
+  from { opacity: 0; transform: translateY(0.6rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kb-rise-lg {
+  from { opacity: 0; transform: translateY(1.2rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kb-slide-l {
+  from { opacity: 0; transform: translateX(-1rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kb-slide-r {
+  from { opacity: 0; transform: translateX(1rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kb-pop {
+  from { opacity: 0; transform: translateY(0.8rem) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kb-flash {
+  0% { box-shadow: 0 0 0 0.4rem color-mix(in srgb, var(--kb-accent) 28%, transparent); }
+  100% { box-shadow: 0 0 0 0.4rem transparent; }
+}
+
+@keyframes kb-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Страницы заметок (navigation.instant): блоки статьи выезжают по очереди,
+     боковые панели подъезжают с краёв */
+  .md-content__inner > * {
+    animation: kb-rise-lg 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .md-content__inner > :nth-child(2) { animation-delay: 0.06s; }
+  .md-content__inner > :nth-child(3) { animation-delay: 0.12s; }
+  .md-content__inner > :nth-child(4) { animation-delay: 0.18s; }
+  .md-content__inner > :nth-child(5) { animation-delay: 0.24s; }
+  .md-content__inner > :nth-child(6) { animation-delay: 0.30s; }
+  .md-content__inner > :nth-child(n+7) { animation-delay: 0.36s; }
+
+  .md-sidebar--primary .md-sidebar__scrollable {
+    animation: kb-slide-l 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+  }
+  .md-sidebar--secondary .md-sidebar__scrollable {
+    animation: kb-slide-r 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards;
+  }
+
+  /* Полоса прогресса чтения сверху (где есть scroll-driven animations) */
+  @supports (animation-timeline: scroll()) {
+    html::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 5;
+      height: 3px;
+      background: var(--kb-accent, var(--md-accent-fg-color));
+      transform-origin: 0 50%;
+      animation: kb-progress linear both;
+      animation-timeline: scroll(root block);
+      pointer-events: none;
+    }
+  }
+
+  /* Hero: строки терминала проявляются одна за другой */
+  .kb-term:not(.kb-term--modal) .kb-term__body > * {
+    animation: kb-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .kb-term:not(.kb-term--modal) .kb-term__body > :nth-child(2) { animation-delay: 0.07s; }
+  .kb-term:not(.kb-term--modal) .kb-term__body > :nth-child(3) { animation-delay: 0.14s; }
+  .kb-term:not(.kb-term--modal) .kb-term__body > :nth-child(4) { animation-delay: 0.21s; }
+  .kb-term:not(.kb-term--modal) .kb-term__body > :nth-child(5) { animation-delay: 0.28s; }
+  .kb-term:not(.kb-term--modal) .kb-term__body > :nth-child(6) { animation-delay: 0.35s; }
+
+  /* Карточки разделов и заметок: лесенка после hero */
+  .kb-dir,
+  .kb-log a {
+    animation: kb-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .kb-dir:nth-child(1) { animation-delay: 0.30s; }
+  .kb-dir:nth-child(2) { animation-delay: 0.36s; }
+  .kb-dir:nth-child(3) { animation-delay: 0.42s; }
+  .kb-dir:nth-child(4) { animation-delay: 0.48s; }
+  .kb-dir:nth-child(5) { animation-delay: 0.54s; }
+
+  /* Страницы разделов: обёртка не анимируется целиком, внутри всё идёт лесенкой */
+  .md-content__inner > .kb-sec-page { animation: none; }
+
+  .kb-sec-page > h1,
+  .kb-sec-page > p,
+  .kb-sec-page > h2,
+  .kb-sec-page > ul li {
+    animation: kb-rise-lg 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .kb-sec-page > p { animation-delay: 0.08s; }
+  .kb-sec-page > h2 { animation-delay: 0.16s; }
+  .kb-sec-page > ul li:nth-child(1) { animation-delay: 0.22s; }
+  .kb-sec-page > ul li:nth-child(2) { animation-delay: 0.28s; }
+  .kb-sec-page > ul li:nth-child(3) { animation-delay: 0.34s; }
+  .kb-sec-page > ul li:nth-child(4) { animation-delay: 0.40s; }
+  .kb-sec-page > ul li:nth-child(5) { animation-delay: 0.46s; }
+  .kb-sec-page > ul li:nth-child(6) { animation-delay: 0.52s; }
+  .kb-sec-page > ul li:nth-child(7) { animation-delay: 0.58s; }
+  .kb-sec-page > ul li:nth-child(n+8) { animation-delay: 0.64s; }
+
+  /* Переход по якорю (#sections, #последние-заметки): плавный скролл,
+     вспышка заголовка и повторный выезд карточек целевой секции */
+  html { scroll-behavior: smooth; }
+
+  .kb-sec:target h2,
+  .kb-sec h2:target {
+    animation: kb-flash 1.4s ease-out;
+  }
+  .kb-sec:target .kb-dir {
+    animation: kb-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .kb-sec:target .kb-dir:nth-child(1) { animation-delay: 0.25s; }
+  .kb-sec:target .kb-dir:nth-child(2) { animation-delay: 0.31s; }
+  .kb-sec:target .kb-dir:nth-child(3) { animation-delay: 0.37s; }
+  .kb-sec:target .kb-dir:nth-child(4) { animation-delay: 0.43s; }
+  .kb-sec:target .kb-dir:nth-child(5) { animation-delay: 0.49s; }
+
+  /* Нажатие: быстрый отклик */
+  .md-typeset .md-button:active,
+  .kb-dir:active,
+  .kb-log a:active {
+    transform: scale(0.98);
+    transition-duration: 0.08s;
+  }
+
+  /* Список заметок ниже экрана проявляется при прокрутке (где поддерживается) */
+  @supports (animation-timeline: view()) {
+    .kb-log a {
+      animation: kb-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+
+/* Логотип-ссылка на главную видна на любой ширине (Material прячет её на узких),
+   а текст «RLUFE.KZ» в шапке кликается через javascripts/home-link.js */
+.md-header__button.md-logo {
+  display: inline-block;
+}
+
+.md-header__title .md-header__topic:first-child {
+  cursor: pointer;
+}
